@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { aujourdhui, versDateStr, parseDate } from '../utils/dates'
 import { decalerProchaineOccurrence, genererPlanning } from '../utils/planificateur'
 
 export default function Taches() {
@@ -20,7 +21,7 @@ export default function Taches() {
 
   const chargerTaches = async () => {
     setLoading(true)
-    const aujourd_hui = new Date().toISOString().split('T')[0]
+    const aujourd_hui = aujourdhui()
 
     const { data: tachesData } = await supabase
       .from('menage_taches')
