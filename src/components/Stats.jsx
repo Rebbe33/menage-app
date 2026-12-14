@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { aujourdhui, versDateStr, parseDate } from '../utils/dates'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 
 export default function Stats() {
@@ -16,8 +17,8 @@ export default function Stats() {
     // Stats des 7 derniers jours
     const il_y_a_7j = new Date()
     il_y_a_7j.setDate(il_y_a_7j.getDate() - 6)
-    const debut = il_y_a_7j.toISOString().split('T')[0]
-    const aujourd_hui = new Date().toISOString().split('T')[0]
+    const debut = versDateStr(il_y_a_7j)
+    const aujourd_hui = aujourdhui()
 
     const { data: semaine } = await supabase
       .from('menage_planning')
@@ -30,7 +31,7 @@ export default function Stats() {
     for (let i = 0; i < 7; i++) {
       const d = new Date(il_y_a_7j)
       d.setDate(il_y_a_7j.getDate() + i)
-      const dateStr = d.toISOString().split('T')[0]
+      const dateStr = versDateStr(d)
       parJour[dateStr] = { date: dateStr, total: 0, faites: 0, minutes: 0 }
     }
 
@@ -54,7 +55,7 @@ export default function Stats() {
     const { data: global } = await supabase
       .from('menage_planning')
       .select('date_faite')
-      .gte('date_prevue', il_y_a_30j.toISOString().split('T')[0])
+      .gte('date_prevue', versDateStr(il_y_a_30j))
       .lte('date_prevue', aujourd_hui)
 
     const total = global?.length || 0
@@ -69,7 +70,7 @@ export default function Stats() {
     const { data: parPiece } = await supabase
       .from('menage_planning')
       .select('date_faite, menage_taches(piece)')
-      .gte('date_prevue', il_y_a_30j.toISOString().split('T')[0])
+      .gte('date_prevue', versDateStr(il_y_a_30j))
       .lte('date_prevue', aujourd_hui)
 
     const pieces = {}
