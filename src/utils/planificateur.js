@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { aujourdhui, versDateStr, parseDate } from './dates'
 
 /**
  * Génère le planning sur N jours avec LISSAGE DE CHARGE.
@@ -17,7 +18,7 @@ export async function genererPlanning(nbJours = 365) {
     .select('cle, valeur')
 
   const config = Object.fromEntries((configs || []).map(c => [c.cle, c.valeur]))
-  const debut = new Date(config.planning_debut || new Date().toISOString().split('T')[0])
+  const debut = parseDate(config.planning_debut || aujourdhui())
 
   const { data: taches } = await supabase
     .from('menage_taches')
@@ -28,7 +29,7 @@ export async function genererPlanning(nbJours = 365) {
     return { success: false, message: 'Aucune tâche active trouvée.' }
   }
 
-  const aujourd_hui = new Date().toISOString().split('T')[0]
+  const aujourd_hui = aujourdhui()
 
   // Supprimer toutes les occurrences futures non faites
   await supabase
@@ -39,13 +40,6 @@ export async function genererPlanning(nbJours = 365) {
 
   // Tableau de charge par jour (index = nb de jours depuis debut)
   const chargeParJour = new Array(nbJours).fill(0)
-
-  // Fonction utilitaire : index du jour dans le tableau
-  const indexJour = (dateStr) => {
-    const d = new Date(dateStr)
-    const diff = Math.round((d - debut) / 86400000)
-    return diff
-  }
 
   // Trier les tâches par durée décroissante pour placer les plus longues en premier
   // (les tâches longues ont moins de flexibilité de placement)
@@ -65,7 +59,7 @@ export async function genererPlanning(nbJours = 365) {
     for (let j = 0; j < freq && j < nbJours; j++) {
       const dateCandidate = new Date(debut)
       dateCandidate.setDate(debut.getDate() + j)
-      const dateStr = dateCandidate.toISOString().split('T')[0]
+      const dateStr = versDateStr(dateCandidate)
       // Ne considérer que les jours >= aujourd'hui
       if (dateStr >= aujourd_hui && chargeParJour[j] < chargeMin) {
         chargeMin = chargeParJour[j]
@@ -77,7 +71,7 @@ export async function genererPlanning(nbJours = 365) {
     for (let j = offsetOptimal; j < nbJours; j += freq) {
       const date = new Date(debut)
       date.setDate(debut.getDate() + j)
-      const dateStr = date.toISOString().split('T')[0]
+      const dateStr = versDateStr(date)
 
       if (dateStr >= aujourd_hui) {
         insertions.push({
@@ -109,9 +103,9 @@ export async function genererPlanning(nbJours = 365) {
  * Utilisé après cochage pour replanifier proprement sans toucher aux autres tâches.
  */
 async function replanifierTache(tacheId, frequenceJours, dateDebut, nbJours = 365) {
-  const fin = new Date(dateDebut)
+  const fin = parseDate(dateDebut)
   fin.setDate(fin.getDate() + nbJours)
-  const finStr = fin.toISOString().split('T')[0]
+  const finStr = versDateStr(fin)
 
   // Supprimer les occurrences futures non faites de cette tâche uniquement
   await supabase
@@ -123,11 +117,11 @@ async function replanifierTache(tacheId, frequenceJours, dateDebut, nbJours = 36
 
   // Recréer toutes les occurrences depuis dateDebut + freq jusqu'à la fin
   const insertions = []
-  const debut = new Date(dateDebut)
+  const debut = parseDate(dateDebut)
   for (let j = frequenceJours; ; j += frequenceJours) {
     const date = new Date(debut)
     date.setDate(debut.getDate() + j)
-    const dateStr = date.toISOString().split('T')[0]
+    const dateStr = versDateStr(date)
     if (dateStr > finStr) break
     insertions.push({
       tache_id: tacheId,
@@ -151,8 +145,8 @@ async function replanifierTache(tacheId, frequenceJours, dateDebut, nbJours = 36
 export async function reporterTachesNonFaites() {
   const hier = new Date()
   hier.setDate(hier.getDate() - 1)
-  const hierStr = hier.toISOString().split('T')[0]
-  const aujourd_hui = new Date().toISOString().split('T')[0]
+  const hierStr = versDateStr(hier)
+  const aujourd_hui = aujourdhui()
 
   const { data: nonFaites } = await supabase
     .from('menage_planning')
@@ -218,7 +212,7 @@ export async function nettoyerDoublons(date) {
  * Coche une tâche et replanifie TOUTES ses occurrences futures à partir d'aujourd'hui.
  */
 export async function decalerProchaineOccurrence(planningId, tacheId, frequenceJours) {
-  const aujourd_hui = new Date().toISOString().split('T')[0]
+  const aujourd_hui = aujourdhui()
 
   // 1. Marquer comme faite
   await supabase
