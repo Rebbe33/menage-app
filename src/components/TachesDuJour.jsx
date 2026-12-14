@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { aujourdhui, versDateStr, parseDate } from '../utils/dates'
 import { reporterTachesNonFaites, nettoyerDoublons } from '../utils/planificateur'
 
 export default function TachesDuJour({ enPause }) {
@@ -12,7 +13,7 @@ export default function TachesDuJour({ enPause }) {
   const [totalTaches, setTotalTaches] = useState(0)
   const piecesOuvertesRef = useRef({})
   const piecesOrdreRef = useRef([])
-  const aujourd_hui = new Date().toISOString().split('T')[0]
+  const aujourd_hui = aujourdhui()
 
   useEffect(() => {
     const init = async () => {
